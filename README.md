@@ -3,12 +3,14 @@
 CPU inference for LLMs written from scratch in Rust, with no AI libraries. It starts by reading the
 weights at the byte level and works toward optimized kernels for ternary models (BitNet b1.58).
 
-The project has two programs:
+The project has three programs:
 
 - **`tensor-inspect`**: opens a `.safetensors` file with `mmap` and analyzes any tensor down to the bit
   level. It detects and unpacks 2-bit ternary weights.
 - **`matvec`**: matrix × vector multiplication (`y = W·x`) on a real model matrix, with timing and
   bandwidth measurement. This is the operation that dominates text generation on CPU.
+- **`matvec-cuda`**: the same operation on an NVIDIA GPU. Every kernel version is checked against the
+  CPU result, then timed with CUDA events and reported as a percentage of peak bandwidth.
 
 ## Usage
 
@@ -26,7 +28,14 @@ cargo run --release --bin matvec -- model.safetensors [tensor]
 
 # Tests
 cargo test --bin matvec
+
+# GPU matvec (needs an NVIDIA GPU, the driver and the CUDA toolkit; kernels target sm_86 by default)
+cargo run --release --features cuda --bin matvec-cuda -- model.safetensors [tensor]
 ```
+
+The CUDA code is behind the `cuda` feature, so a plain `cargo build` works on machines without CUDA.
+Kernels live in `kernels/*.cu`; `build.rs` compiles them to PTX with `nvcc` (override with `NVCC`
+and `CUDA_ARCH`).
 
 ## Examples
 
@@ -112,4 +121,6 @@ rustc 1.99.1, Linux.
 - [ ] Packed ternary (2-bit) kernel compared against BF16 and Q4
 - [ ] Roofline chart with matrices that do not fit in cache
 - [ ] GGUF support and checkpoint diffing in `tensor-inspect`
+- [x] CUDA scaffolding: `matvec-cuda` harness, warp-per-row BF16 kernel checked against the CPU
+- [ ] Vectorized GPU matvec close to peak bandwidth (RTX 3060, ~360 GB/s)
 - [ ] Inference engine that generates text with BitNet b1.58 2B4T, compared against bitnet.cpp

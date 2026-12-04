@@ -4,6 +4,22 @@ version = "0.1.0"
 edition = "2024"
 default-run = "tensor-inspect"
 
+[lib]
+name = "rustai"
+path = "src/lib.rs"
+
+[features]
+# GPU code: off by default so `cargo build` works on machines without CUDA.
+cuda = ["dep:cudarc"]
+
 [dependencies]
 memmap2 = "0.9.12"
 serde_json = "1.0.154"
+# dynamic-loading: libcuda is loaded at runtime, so compiling never needs the CUDA toolkit.
+# cuda-12000: driver API bindings that work with any driver for CUDA 12.0 or newer.
+# nvrtc: only for the `Ptx` type; kernels are compiled ahead of time by build.rs, not at runtime.
+cudarc = { version = "0.19.10", optional = true, default-features = false, features = ["std", "driver", "nvrtc", "dynamic-loading", "cuda-12000"] }
+
+[[bin]]
+name = "matvec-cuda"
+required-features = ["cuda"]
